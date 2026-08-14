@@ -1,0 +1,504 @@
+\documentclass{article}
+
+\usepackage{iclr2027_conference,times}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{array,booktabs,microtype,url,xcolor}
+\usepackage[colorlinks=true,allcolors=blue]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\E}{\mathbb E}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\R}{\mathbb R}
+\newcommand{\one}{\mathbf 1}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\argmin}{\operatorname*{arg\,min}}
+\newcommand{\argmax}{\operatorname*{arg\,max}}
+\newcommand{\cX}{\mathcal X}
+
+\title{Log-Free Expected Regret for $m$-Set Bandits}
+\author{\textbf{Pahan Dewasurendra} \\ Johns Hopkins University}
+
+\hypersetup{pdftitle={Log-Free Expected Regret for $m$-Set Bandits},pdfauthor={Pahan Dewasurendra},pdfkeywords={log-free, expected, regret, bandits, adversarial, bandit, learner, chooses, items},pdfsubject={preprint}}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In an adversarial $m$-set bandit, a learner chooses $m$ of $d$ items and observes only their aggregate loss. The action set has size $\binom dm$, and the sharpest efficient guarantee under action-normalized losses is $\widetilde O(\sqrt{d\min\{m,d-m\}T})$. Its leading term contains $\log\binom dm$, inherited from action-level entropy. We remove this factor for expected regret. Our polynomial-time algorithm runs FTRL directly on the hypersimplex using the complement-symmetric Tsallis potential $-4\sum_i\sqrt{q_i(1-q_i)}$. It samples the unique maximum-entropy $m$-set law with the chosen marginals and uses a centered covariance estimator. A recent effective-resistance inequality for weighted fixed-size sampling controls both the estimator's local energy and its largest dual step. These two controls yield a new fixed-rank Tsallis stability lemma. Against fixed loss sequences, the resulting regret bound is
+\[
+\E R_T\le 48\sqrt{d\min\{m,d-m\}T}.
+\]
+The same rate holds for expected pseudo-regret against adaptive non-anticipating adversaries. For $m\le d/2$ and $T\ge dm^{3/2}$, this matches the known lower bound up to a universal constant. The result is log-free, complement-symmetric, and efficient without enumerating the action set. It also identifies why the high-probability problem remains harder: rare sets have unbounded pointwise local energy even though their expected electrical energy is optimal.
+\end{abstract}
+
+\section{Introduction}
+
+Combinatorial bandits model decisions assembled from many atomic choices. In the full-bandit version, the learner sees only the loss of the assembled action. This feedback is substantially weaker than semi-bandit feedback, where the loss of each selected item is revealed. The distinction matters for routing, ranking, allocation, and online subset selection \citep{cesabianchi2012combinatorial,audibert2014regret}.
+
+We study the canonical fixed-cardinality problem. At each round, the learner selects an indicator vector
+\[
+X_t\in\cX_{d,m}:=\{x\in\{0,1\}^d:\one^\top x=m\}
+\]
+and observes only $\langle X_t,\ell_t\rangle$. The adversary may choose any loss vector satisfying the action-level normalization
+\begin{equation}\label{eq:normalization}
+|\langle x,\ell_t\rangle|\le 1
+\qquad\text{for every }x\in\cX_{d,m}.
+\end{equation}
+The action set has $K=\binom dm$ elements. Generic finite-action linear-bandit methods obtain expected or high-probability regret of order $\sqrt{dT\log K}$ \citep{bubeck2012minimax,zimmert2022bias}. Direct implementation is exponential in $d$.
+
+Very recent work resolves the computational problem up to logarithmic factors. \citet{bacchiocchi2026mset} construct a polynomial-time weighted-$m$-set implementation of the high-probability finite-action method. Writing
+\[
+s:=\min\{m,d-m\},
+\]
+their leading bound is $O(\sqrt{dT(\log K+\log(1/\delta))})$, hence $\widetilde O(\sqrt{dsT})$. They explicitly leave open whether $\log K$ can be replaced by $s$, which would give $O(\sqrt{dsT})$ at constant confidence. The issue is open even for high-probability multi-armed bandits when $m=1$.
+
+This paper gives the log-free rate for expected regret. For fixed loss sequences,
+\begin{equation}\label{eq:headline}
+\E R_T=O(\sqrt{dsT}).
+\end{equation}
+The rate is achieved in polynomial time. For $m\le d/2$ and sufficiently long horizons, it matches the expected-regret lower bound of \citet{ito2019improved} after action normalization. Thus neither the exponential number of actions nor adaptive sampling creates an entropy tax in expectation.
+
+The algorithm has three ingredients. First, it updates the marginal vector $q_t$ in the hypersimplex
+\[
+\Delta_{d,m}=\{q\in[0,1]^d:\one^\top q=m\}
+\]
+rather than maintaining action weights. Second, among all distributions with marginals $q_t$, it samples the unique maximum-entropy law. This is the weighted $m$-set or conditional Bernoulli distribution \citep{chen1994weighted,chen1997conditional}. Third, it uses the regularizer
+\begin{equation}\label{eq:regularizer-intro}
+\Phi(q)=-4\sum_{i=1}^d\sqrt{q_i(1-q_i)}.
+\end{equation}
+The curvature is $[q_i(1-q_i)]^{-3/2}$. It is the fixed-rank analogue of the one-half Tsallis geometry behind minimax-optimal multi-armed bandits \citep{zimmert2021tsallis}. The factor $1-q_i$ makes the geometry invariant under replacing a selected set by its complement.
+
+The technical issue is stability. A full-bandit covariance estimator can be enormous after a rare action. Indeed, a pointwise local-norm bound is false. We instead combine two facts. A sharp effective-resistance theorem for weighted fixed-rank laws controls every potential difference \citep{cesari2026resistance}. Averaging the same resistance inequality against the Tsallis curvature controls the expected local energy by
+\[
+O\left(\sum_i\sqrt{q_{t,i}(1-q_{t,i})}\right)\le O(\sqrt{ds}).
+\]
+The first control makes the FTRL step local after mild explicit exploration. The second keeps its expected cost sharp. This separation between step size and expected energy is the main proof device.
+
+\paragraph{Contributions.} We establish:
+\begin{itemize}
+\item A polynomial-time algorithm with expected regret at most $48\sqrt{dsT}$ for every $d,m,T$ under action-normalized losses.
+\item A data-dependent stability theorem controlled by the electrical width $\sum_i\sqrt{q_{t,i}(1-q_{t,i})}$, with worst-case width at most $\sqrt{ds}$.
+\item Constant-factor minimax optimality for $m\le d/2$ in the established long-horizon regime.
+\item A sharp explanation of the expectation versus tail distinction. The expected electrical energy is bounded, while exhaustive finite examples show that pointwise local energy can diverge near the boundary.
+\end{itemize}
+
+\section{Problem and weighted fixed-rank laws}
+
+Fix $d\ge2$ and $1\le m\le d-1$. At round $t$, an adversary chooses $\ell_t\in\R^d$ satisfying \eqref{eq:normalization}. The learner samples $X_t\in\cX_{d,m}$ and observes $Y_t=\langle X_t,\ell_t\rangle$. For a fixed loss sequence, its realized regret is
+\[
+R_T=\sum_{t=1}^T\langle X_t,\ell_t\rangle-
+\min_{x\in\cX_{d,m}}\sum_{t=1}^T\langle x,\ell_t\rangle.
+\]
+For an adaptive non-anticipating adversary, we use expected pseudo-regret
+\[
+\overline R_T=\max_{x\in\cX_{d,m}}\E\sum_{t=1}^T
+\langle X_t-x,\ell_t\rangle.
+\]
+When the loss sequence is fixed independently of the learner, $\overline R_T=\E R_T$.
+
+For $q\in\operatorname{relint}(\Delta_{d,m})$, there is a vector $\theta\in\R^d$, unique up to adding a constant, such that
+\begin{equation}\label{eq:weighted-law}
+p_q(x)=\frac{\exp(\langle\theta,x\rangle)}
+{\sum_{a\in\cX_{d,m}}\exp(\langle\theta,a\rangle)},
+\qquad \E_{X\sim p_q}X=q.
+\end{equation}
+This is the maximum-entropy distribution with marginal $q$. Let
+\[
+\Sigma(q)=\E_{X\sim p_q}[(X-q)(X-q)^\top],
+\qquad v_i(q)=q_i(1-q_i).
+\]
+Since every action has fixed cardinality, $\ker\Sigma(q)=\operatorname{span}\{\one\}$. We write $\Sigma(q)^+$ for its Moore--Penrose pseudoinverse.
+
+Put $r=m/d$. We will maintain an exploitation marginal $\mu_t\in\Delta_{d,m}$ and sample at the explicitly explored marginal
+\begin{equation}\label{eq:explored-marginal}
+q_t=(1-\lambda)\mu_t+\lambda r\one.
+\end{equation}
+Thus $q_{t,i}\ge\lambda r$ and $1-q_{t,i}\ge\lambda(1-r)$ for every coordinate.
+
+Two recent covariance facts drive our analysis. The first is the half-normalized covariance theorem. The second is its sharper pairwise effective-resistance precursor.
+
+\begin{lemma}[Fixed-rank electrical inequalities \citealp{cesari2026resistance}]\label{lem:electrical}
+Let $q\in\operatorname{relint}(\Delta_{d,m})$, let $v_i=q_i(1-q_i)$, and let $V=\sum_i v_i$. Then
+\begin{equation}\label{eq:covariance-lower}
+\Sigma(q)\succeq \frac12\left(\diag(v)-\frac{vv^\top}{V}\right).
+\end{equation}
+For all $i,j$,
+\begin{equation}\label{eq:resistance}
+(e_i-e_j)^\top\Sigma(q)^+(e_i-e_j)
+\le \frac1{v_i}+\frac1{v_j}.
+\end{equation}
+Moreover, if $q=(1-\lambda)\mu+\lambda r\one$ for some $\mu\in\Delta_{d,m}$,
+\begin{equation}\label{eq:leverage}
+(x-q)^\top\Sigma(q)^+(x-q)\le \frac{4d}{\lambda}.
+\end{equation}
+\end{lemma}
+
+The final display follows from \eqref{eq:covariance-lower} and is also the centered part of the affine leverage bound in \citet{bacchiocchi2026mset}. We retain the direct constant only for transparency.
+
+\section{Hypersimplex-INF}
+
+The regularizer is the complement-symmetric Tsallis potential from \eqref{eq:regularizer-intro}. Its scalar curvature is exact:
+\begin{equation}\label{eq:hessian}
+\nabla^2\Phi(q)=\diag\left(v_i(q)^{-3/2}\right).
+\end{equation}
+The algorithm knows $T$. When $T<2d$, it plays any distribution and uses the trivial regret bound. Otherwise set
+\begin{equation}\label{eq:parameters}
+\eta=\frac1{8\sqrt T},
+\qquad \lambda=64d\eta^2=\frac dT.
+\end{equation}
+Initialize $\widehat L_0=0$. At round $t$, compute
+\begin{equation}\label{eq:ftrl}
+\mu_t=\argmin_{\mu\in\Delta_{d,m}}
+\left\{\eta\langle\mu,\widehat L_{t-1}\rangle+\Phi(\mu)\right\},
+\qquad q_t=(1-\lambda)\mu_t+\lambda r\one.
+\end{equation}
+Then:
+\begin{enumerate}
+\item Sample $X_t\sim p_{q_t}$ and observe $Y_t=\langle X_t,\ell_t\rangle$.
+\item Form the centered estimate
+\begin{equation}\label{eq:estimator}
+\widehat\ell_t=(Y_t+1)\Sigma(q_t)^+(X_t-q_t).
+\end{equation}
+\item Set $\widehat L_t=\widehat L_{t-1}+\widehat\ell_t$.
+\end{enumerate}
+The shift by one in \eqref{eq:estimator} makes its random scalar multiplier nonnegative. It does not change its conditional mean because $\E_t[X_t-q_t]=0$.
+
+\begin{lemma}[Unbiasedness on the hypersimplex]\label{lem:unbiased}
+Conditioned on the past,
+\[
+\E_t[\widehat\ell_t]=P_{\one^\perp}\ell_t.
+\]
+Consequently, for every $q,u\in\Delta_{d,m}$,
+\[
+\E_t\langle q-u,\widehat\ell_t\rangle=\langle q-u,\ell_t\rangle.
+\]
+\end{lemma}
+
+\begin{proof}
+Writing $\Sigma_t=\Sigma(q_t)$, we have
+\[
+\E_t[(X_t-q_t)(Y_t+1)]
+=\E_t[(X_t-q_t)X_t^\top]\ell_t=\Sigma_t\ell_t.
+\]
+Thus $\E_t\widehat\ell_t=\Sigma_t^+\Sigma_t\ell_t=P_{\one^\perp}\ell_t$. The difference $q-u$ lies in $\one^\perp$.
+\end{proof}
+
+\section{Electrical Tsallis stability}
+
+The next lemma is a local FTRL statement. It is a fixed-rank form of the Tsallis-INF conjugate calculation \citep{zimmert2021tsallis} and the symmetric-Tsallis local-curvature lemma of \citet{shao2024cross}. We include a proof in Appendix~\ref{app:stability}.
+
+\begin{lemma}[Local symmetric-Tsallis FTRL]\label{lem:local-md}
+Let $\Psi(y)=\sup_{u\in\Delta_{d,m}}\{\langle y,u\rangle-\Phi(u)\}$, let $y\in\R^d$, and let $\mu\in\operatorname{relint}(\Delta_{d,m})$ maximize the definition of $\Psi(y)$. 
+If there is a scalar $c$ such that
+\begin{equation}\label{eq:local-condition}
+\eta|g_i-c|\sqrt{\mu_i(1-\mu_i)}\le1
+\qquad\text{for every }i,
+\end{equation}
+then
+\begin{equation}\label{eq:md-one-step}
+\eta\langle\mu,g\rangle+\Psi(y-\eta g)-\Psi(y)
+\le4\eta^2\sum_{i=1}^d [\mu_i(1-\mu_i)]^{3/2}(g_i-c)^2.
+\end{equation}
+\end{lemma}
+
+The key new step is to verify both the local condition and a sharp expected quadratic term for a full-bandit estimator. These two tasks use different aspects of the same resistance inequality.
+
+\begin{lemma}[Fixed-rank electrical stability]\label{lem:fixed-rank-stability}
+Fix a round and condition on the past. Let $\mu\in\Delta_{d,m}$, let $q=(1-\lambda)\mu+\lambda r\one$ with $0<\lambda\le1/2$, let $X\sim p_q$, let $Z\in[0,2]$ be any random variable measurable with respect to $X$, and
+\[
+g=Z\Sigma(q)^+(X-q).
+\]
+Let $j\in\argmax_i q_i(1-q_i)$ and put $c=g_j$. If
+\begin{equation}\label{eq:eta-lambda-condition}
+\eta\sqrt{64d/\lambda}\le1,
+\end{equation}
+then \eqref{eq:local-condition} holds almost surely. In addition,
+\begin{equation}\label{eq:expected-energy}
+\E\left[\sum_{i=1}^d [\mu_i(1-\mu_i)]^{3/2}(g_i-c)^2\right]
+\le16\sqrt2\sum_{i=1}^d\sqrt{q_i(1-q_i)}
+\le16\sqrt{2ds}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Put $v_i=q_i(1-q_i)$, $\widetilde v_i=\mu_i(1-\mu_i)$, and $h=\Sigma(q)^+(X-q)$. The variance decomposition of a Bernoulli mixture gives
+\begin{equation}\label{eq:variance-comparison}
+v_i\ge(1-\lambda)\widetilde v_i.
+\end{equation}
+Cauchy--Schwarz in the $\Sigma(q)$ geometry, Lemma~\ref{lem:electrical}, $v_i\le v_j$, and \eqref{eq:variance-comparison} give
+\begin{align*}
+\widetilde v_i(g_i-g_j)^2
+&\le\frac{4v_i}{1-\lambda}\bigl((e_i-e_j)^\top\Sigma(q)^+(e_i-e_j)\bigr)
+\bigl((X-q)^\top\Sigma(q)^+(X-q)\bigr)\\
+&\le\frac{4v_i}{1-\lambda}\left(\frac1{v_i}+\frac1{v_j}\right)\frac{4d}{\lambda}
+\le\frac{64d}{\lambda}.
+\end{align*}
+This proves the local condition under \eqref{eq:eta-lambda-condition}.
+
+For the expected energy, use $Z^2\le4$ and
+\[
+\E[(h_i-h_j)^2]
+=(e_i-e_j)^\top\Sigma(q)^+(e_i-e_j).
+\]
+Then \eqref{eq:resistance} yields
+\begin{align*}
+\E\sum_i \widetilde v_i^{3/2}(g_i-g_j)^2
+&\le\frac4{(1-\lambda)^{3/2}}
+\sum_i v_i^{3/2}\left(\frac1{v_i}+\frac1{v_j}\right)\\
+&\le16\sqrt2\sum_i\sqrt{v_i}.
+\end{align*}
+Finally,
+\[
+\sum_i\sqrt{v_i}\le\sqrt{d\sum_i v_i}
+=\sqrt{d\left(m-\sum_iq_i^2\right)}
+\le\sqrt{m(d-m)}\le\sqrt{ds}.
+\]
+\end{proof}
+
+This lemma explains why a trace calculation alone is insufficient. The expected quadratic energy is small, but the random energy itself need not be bounded independently of $\lambda$. The pairwise resistance bound first controls the largest normalized dual step. Only then can the local FTRL lemma convert expected energy into expected stability.
+
+\section{Regret and minimax optimality}
+
+We can now state the main theorem.
+
+\begin{theorem}[Log-free expected regret]\label{thm:main}
+For every $d\ge2$, $1\le m\le d-1$, and $T\ge1$, Hypersimplex-INF can be implemented in time polynomial in $d$, $m$, $T$, and the requested numerical precision. Against every adaptive non-anticipating adversary satisfying \eqref{eq:normalization},
+\begin{equation}\label{eq:main-bound}
+\overline R_T\le48\sqrt{d\min\{m,d-m\}T}.
+\end{equation}
+In particular, the same bound holds for $\E R_T$ against every loss sequence fixed independently of the learner.
+In exact real arithmetic and for $T\ge2d$, the sharper bound
+\begin{equation}\label{eq:sharp-main}
+\overline R_T\le (32+8\sqrt2)\sqrt{dsT}+2d
+\end{equation}
+holds.
+\end{theorem}
+
+\begin{proof}
+Assume first that $T\ge2d$ and use \eqref{eq:parameters}. Then $\lambda\le1/2$ and \eqref{eq:eta-lambda-condition} holds with equality. Fix any $x^\star\in\cX_{d,m}$. Write $y_t=-\eta\widehat L_{t-1}$, so $\mu_t=\nabla\Psi(y_t)$. If
+\[
+S_t=\eta\langle\mu_t,\widehat\ell_t\rangle
++\Psi(y_t-\eta\widehat\ell_t)-\Psi(y_t),
+\]
+then telescoping and the Fenchel inequality give
+\[
+\eta\sum_{t=1}^T\langle\mu_t-x^\star,\widehat\ell_t\rangle
+\le \Phi(x^\star)-\Phi(r\one)+\sum_{t=1}^T S_t.
+\]
+Here $r\one$ minimizes $\Phi$ on the hypersimplex by convexity and symmetry. Lemma~\ref{lem:local-md}, Lemma~\ref{lem:unbiased}, and Lemma~\ref{lem:fixed-rank-stability} therefore give
+\begin{equation}\label{eq:omd-sum}
+\E\sum_{t=1}^T\langle \mu_t-x^\star,\ell_t\rangle
+\le\frac{\Phi(x^\star)-\Phi(r\one)}{\eta}
++64\sqrt2\eta T\sqrt{ds}.
+\end{equation}
+Since $\Phi(x^\star)=0$,
+\[
+\Phi(x^\star)-\Phi(r\one)
+=4d\sqrt{r(1-r)}=4\sqrt{m(d-m)}\le4\sqrt{ds}.
+\]
+The action-level loss range is two. Equation \eqref{eq:explored-marginal} therefore gives
+\[
+\sum_{t=1}^T\langle q_t-\mu_t,\ell_t\rangle\le2\lambda T.
+\]
+Substitution of \eqref{eq:parameters} in \eqref{eq:omd-sum} yields
+\[
+\overline R_T\le (32+8\sqrt2)\sqrt{dsT}+2d.
+\]
+Since $T\ge2d$ and $s\ge1$, the last term is at most $\sqrt2\sqrt{dsT}$, so the total is below $45\sqrt{dsT}$.
+
+If $T<2d$, any strategy has regret at most $2T$. Also
+\[
+2T\le2\sqrt{2dT}\le3\sqrt{dsT}.
+\]
+This proves \eqref{eq:main-bound} after maximizing over the fixed comparator $x^\star$.
+\end{proof}
+
+The displayed constant $48$ is a convenient rounding of the exact-arithmetic bound above.
+
+\begin{corollary}[Constant-factor minimax rate]\label{cor:minimax}
+Suppose $m\le d/2$ and $T\ge dm^{3/2}$. The minimax expected regret under action-normalized losses is
+\[
+\Theta(\sqrt{dmT}).
+\]
+\end{corollary}
+
+\begin{proof}
+The upper bound is Theorem~\ref{thm:main} with $s=m$. \citet[Theorem 2]{ito2019improved} prove, for coordinate losses in $\{0,1\}^d$, a lower bound that after division by $m$ becomes
+\[
+\Omega\left(\min\left\{\rho^2\sqrt{dmT},\frac{\rho T}{m^{1/4}}\right\}\right),
+\qquad \rho=\frac{d-m}{d}.
+\]
+Division by $m$ enforces \eqref{eq:normalization}. For $m\le d/2$, $\rho\ge1/2$, and the stated horizon makes the second term at least a constant multiple of the first.
+\end{proof}
+
+\section{Computation, comparisons, and limitations}
+
+\paragraph{Polynomial implementation.} The log partition function in \eqref{eq:weighted-law} is the degree-$m$ elementary symmetric polynomial in $e^{\theta_1},\ldots,e^{\theta_d}$. Dynamic programming computes the normalizer, marginals, pairwise marginals, and samples in polynomial time \citep{chen1997conditional,kulesza2011kdpp}. The dual parameter realizing a target interior marginal is the solution of a smooth convex maximum-entropy problem. The FTRL update \eqref{eq:ftrl} is a separable convex optimization with one equality. Standard one-dimensional multiplier search suffices. Approximate moments, sampling, and updates at inverse-polynomial accuracy add a constant to regret when their per-round errors are chosen polynomially small. Appendix~\ref{app:computation} gives the reduction and error accounting.
+
+\paragraph{Relation to the 2026 high-probability algorithm.} \citet{bacchiocchi2026mset} use action-level Shannon entropy, an affine leverage correction, and approximate KL projection. Their construction is designed for realized regret against adaptive non-anticipating adversaries. Our update uses a different geometry on the marginal polytope and a centered estimator. It removes $\log\binom dm$ in expectation but does not provide a tail bound. Neither theorem subsumes the other.
+
+\paragraph{Relation to Tsallis-INF.} When $m=1$, the hypersimplex is the probability simplex and the weighted fixed-rank law is categorical. The complement-symmetric potential is equivalent at the level of worst-case width to the one-half Tsallis potential. Our estimator and proof reduce to a centered form of the classical electrical estimator. For general $m$, the main new fact is not separable Tsallis curvature by itself. It is the compatibility of that curvature with the covariance Laplacian of a maximum-entropy fixed-rank law.
+
+\paragraph{Relation to earlier combinatorial Tsallis methods.} \citet{zimmert2019semibandits} give a complement-aware Tsallis FTRL analysis for $m$-sets under semi-bandit feedback. Their preliminary full-bandit extension applies to the unconstrained cube $\{0,1\}^d$, where the update and estimator decompose into independent two-armed problems. It does not apply to fixed-cardinality aggregate feedback. Our covariance estimator and electrical stability argument address precisely the coupling created by that constraint.
+
+\paragraph{Why high probability remains open.} Lemma~\ref{lem:fixed-rank-stability} controls an expectation. A rare set can have local energy polynomial in $1/\lambda$, and numerical examples show that no uniform $O(\sqrt{ds})$ pointwise replacement is possible. The biased affine correction of \citet{bacchiocchi2026mset} was introduced precisely to handle such tails. Removing the logarithm from realized high-probability regret would require a concentration argument that preserves the electrical cancellation, or a new estimator whose pointwise and expected geometries coincide.
+
+\paragraph{Scope.} The covariance theorem used here is specific to weighted fixed-rank external-field measures. Extending the result to general matroid bases would require an analogue of both \eqref{eq:resistance} and efficient marginal realization. The expected-regret theorem also assumes action-normalized losses. Under coordinatewise normalization, an action may have range $m$, and the minimax scaling is different.
+
+\section{Conclusion}
+
+The logarithm in efficient $m$-set bandit regret is not an expected-regret price of combinatorial complexity. Updating marginals in complement-symmetric Tsallis geometry and sampling through the maximum-entropy fixed-rank law yields the exact polynomial dependence $\sqrt{d\min(m,d-m)T}$. The proof exposes a useful principle for structured bandits: estimator stability can be controlled by averaging effective resistances against the inverse curvature of a polytope-native regularizer. The remaining high-probability question asks whether this average electrical cancellation can survive tail control without reintroducing entropy.
+
+\bibliography{references}
+\bibliographystyle{iclr2027_conference}
+
+\appendix
+
+\section{Proof of the local symmetric-Tsallis lemma}\label{app:stability}
+
+We provide the scalar curvature argument used in Lemma~\ref{lem:local-md}. Define
+\[
+\phi(x)=-4\sqrt{x(1-x)},\qquad x\in(0,1).
+\]
+Then $\phi''(x)=[x(1-x)]^{-3/2}$. The following scalar estimate is the bounded-interval analogue of the local self-concordance inequality in \citet[Lemma 2]{shao2024cross}.
+
+\begin{lemma}[Scalar local curvature]\label{lem:scalar}
+Let $x,y\in(0,1)$. If
+\[
+|\phi'(x)-\phi'(y)|\sqrt{x(1-x)}\le1,
+\]
+then
+\[
+D_\phi(y,x)\ge\frac1{16}[x(1-x)]^{-3/2}(y-x)^2.
+\]
+\end{lemma}
+
+\begin{proof}
+The map $\phi'$ is strictly increasing and has the explicit inverse
+\[
+(\phi')^{-1}(z)=\frac12\left(1+\frac{z}{\sqrt{z^2+16}}\right).
+\]
+The assumed unit dual displacement implies
+\[
+y(1-y)\le4x(1-x)
+\quad\text{and}\quad
+x(1-x)\le4y(1-y).
+\]
+This follows directly after substituting the inverse and squaring, or by integrating
+$(x(1-x))^{-3/2}$. Every point $z$ between $x$ and $y$ therefore satisfies
+$z(1-z)\le4x(1-x)$. Taylor's theorem gives
+\[
+D_\phi(y,x)=\frac12\phi''(z)(y-x)^2
+\ge\frac1{16}[x(1-x)]^{-3/2}(y-x)^2.
+\]
+\end{proof}
+
+\begin{proof}[Proof of Lemma~\ref{lem:local-md}]
+The expression in \eqref{eq:md-one-step} is invariant when $g$ is replaced by $g-c\one$, because every feasible point has coordinate sum $m$ and $\Psi(z+a\one)=\Psi(z)+am$. We may therefore assume $c=0$.
+
+Optimality of $\mu$ gives $y=\nabla\Phi(\mu)+\nu\one$ for some scalar $\nu$. Shifting $y$ by $-\nu\one$ leaves the target expression unchanged, so assume $y=\nabla\Phi(\mu)$. Let $\phi(x)=-4\sqrt{x(1-x)}$ and let $\phi^*$ be its unconstrained scalar conjugate. Since $\mu\in\Delta_{d,m}$ is also the unconstrained coordinatewise maximizer at $y$, we have
+\[
+\Psi(y)=\sum_i\phi^*(y_i),
+\qquad
+\Psi(y-\eta g)\le\sum_i\phi^*(y_i-\eta g_i).
+\]
+Taylor's theorem for $\phi^*$ gives
+\[
+\eta\mu_i g_i+\phi^*(y_i-\eta g_i)-\phi^*(y_i)
+=\frac{\eta^2g_i^2}{2}(\phi^*)''(z_i)
+\]
+for some $z_i$ between $y_i$ and $y_i-\eta g_i$. If $u_i=(\phi')^{-1}(z_i)$, then
+$(\phi^*)''(z_i)=[u_i(1-u_i)]^{3/2}$. The condition
+$\eta|g_i|\sqrt{\mu_i(1-\mu_i)}\le1$ and the explicit inverse
+\[
+(\phi')^{-1}(z)=\frac12\left(1+\frac{z}{\sqrt{z^2+16}}\right)
+\]
+imply $u_i(1-u_i)\le4\mu_i(1-\mu_i)$. Hence
+\[
+\eta\mu_i g_i+\phi^*(y_i-\eta g_i)-\phi^*(y_i)
+\le4\eta^2[\mu_i(1-\mu_i)]^{3/2}g_i^2.
+\]
+Summing over coordinates proves the lemma.
+\end{proof}
+
+\section{Details behind the electrical inequalities}\label{app:electrical}
+
+For completeness, we show how the spectral statement in Lemma~\ref{lem:electrical} yields the leverage estimate used in the main proof. Let
+\[
+P=\diag(v)-\frac{vv^\top}{V}.
+\]
+Both $P$ and $\Sigma$ have kernel $\operatorname{span}\{\one\}$. For every $y\in\one^\perp$, \eqref{eq:covariance-lower} and inversion on $\one^\perp$ give
+\[
+y^\top\Sigma^+y\le2y^\top P^+y.
+\]
+Since $PD^{-1}y=y$ for $D=\diag(v)$ and $\one^\top y=0$, the vectors $P^+y$ and $D^{-1}y$ differ by a constant vector. Hence
+\begin{equation}\label{eq:weighted-pinverse}
+y^\top\Sigma^+y\le2\sum_i\frac{y_i^2}{v_i}.
+\end{equation}
+For $y=x-q$, split selected and unselected coordinates:
+\[
+\sum_i\frac{(x_i-q_i)^2}{q_i(1-q_i)}
+=\sum_{i:x_i=1}\frac{1-q_i}{q_i}
++\sum_{i:x_i=0}\frac{q_i}{1-q_i}.
+\]
+Under \eqref{eq:explored-marginal}, the first sum is at most $m/(\lambda r)=d/\lambda$, and the second is at most $(d-m)/(\lambda(1-r))=d/\lambda$. Equation \eqref{eq:weighted-pinverse} gives the conservative bound $4d/\lambda$.
+
+The pairwise inequality \eqref{eq:resistance} is stronger than what follows from \eqref{eq:covariance-lower}, which would lose a factor two. It is Theorem 1.1 of \citet{cesari2026resistance}. The sharper constant is not important for the rate, but the pairwise form is important. It lets the proof use one maximum-variance reference coordinate for every item.
+
+\section{Polynomial-time implementation}\label{app:computation}
+
+Write $w_i=e^{\theta_i}$ and
+\[
+e_k(w_1,\ldots,w_d)=\sum_{S\subseteq[d]:|S|=k}\prod_{i\in S}w_i.
+\]
+The normalizer of \eqref{eq:weighted-law} is $e_m(w)$. Prefix and suffix dynamic programs compute all values $e_k$ in $O(dm)$ arithmetic operations. They also compute
+\[
+q_i=\frac{w_i e_{m-1}(w_{-i})}{e_m(w)},
+\qquad
+\Prob(i,j\in X)=\frac{w_iw_j e_{m-2}(w_{-i,-j})}{e_m(w)}.
+\]
+Thus $q$, $\Sigma(q)$, and its pseudoinverse are polynomial-time computable. Backward sampling from the same dynamic-programming table produces an exact sample from $p_q$ in polynomial time \citep{chen1997conditional,kulesza2011kdpp}.
+
+Conversely, the log partition
+\[
+F(\theta)=\log\sum_{x\in\cX_{d,m}}e^{\langle\theta,x\rangle}
+\]
+has gradient $q$ and Hessian $\Sigma(q)$. The parameter realizing an interior target marginal $q$ minimizes $F(\theta)-\langle\theta,q\rangle$ on $\one^\perp$. Standard convex optimization with the dynamic-programming value and gradient oracle finds an inverse-polynomial approximation.
+
+The FTRL update is a separable strictly convex problem with one equality. Its stationarity equations are
+\[
+\phi'(\mu_{t,i})=-\eta\widehat L_{t-1,i}-\nu,
+\]
+where $\nu$ is chosen so that $\sum_i\mu_{t,i}=m$. The derivative diverges at both endpoints, so the solution is interior. Monotonicity permits bisection on $\nu$.
+
+These statements use the standard real-arithmetic model for online optimization. The explored marginals stay an inverse-polynomial distance from the boundary. Consequently, the convex solves and conditional probabilities can be evaluated to any requested inverse-polynomial tolerance with polynomially many oracle operations. Coupling an approximate sampler to the exact law and using the loss range two makes its regret contribution at most twice the sum of the per-round total-variation errors. The exact-arithmetic theorem is the mathematical claim used in the regret proof.
+
+\section{A pointwise local-energy obstruction}\label{app:obstruction}
+
+It is tempting to replace Lemma~\ref{lem:fixed-rank-stability} by a deterministic bound
+\[
+\sum_i v_i(q)^{3/2}
+\left((e_i-e_j)^\top\Sigma(q)^+(X-q)\right)^2
+=O(\sqrt{ds}).
+\]
+This is false. Let $d=2$, $m=1$, and $q=(\varepsilon,1-\varepsilon)$. If the rare first item is sampled, then the centered covariance estimator has magnitude of order $1/\varepsilon$. Its local quadratic energy is of order $\varepsilon^{3/2}\varepsilon^{-2}=\varepsilon^{-1/2}$. The event occurs with probability $\varepsilon$, so its expected contribution is only $\sqrt\varepsilon$.
+
+This elementary example isolates the expectation-tail gap. It also shows why clipping the estimator pointwise would introduce bias at exactly the events that provide the electrical cancellation. The high-probability method of \citet{bacchiocchi2026mset} instead adds a carefully designed affine leverage correction. Whether a different correction can retain the log-free Tsallis width is open.
+
+\section{Additional comparisons}\label{app:related}
+
+Generic online linear-bandit algorithms use self-concordant barriers or finite-action entropy \citep{bubeck2012minimax,zimmert2022bias}. They do not exploit the fixed-rank covariance Laplacian and therefore give dimension dependence larger than \eqref{eq:headline} or retain $\log K$. Oracle-efficient combinatorial algorithms achieve polynomial-time $\widetilde O(\sqrt T)$ regret with larger polynomial dependence on $d$ and $m$ \citep{ito2019oracle}. The directed-acyclic-graph representation of \citet{maiti2025shortest} gives $\widetilde O(d\sqrt{mT})$ or, through its general theorem, $\widetilde O(m\sqrt{dT})$ for $m$-sets. The high-probability weighted-set algorithm of \citet{bacchiocchi2026mset} is the first efficient method to recover $\widetilde O(\sqrt{dmT})$ when $m\le d/2$.
+
+The lower-bound line establishes that correlations among coordinates fundamentally change full-bandit combinatorial optimization. \citet{cohen2017tight} obtain $\Omega(\sqrt{dm^3T/\log T})$ under coordinate-normalized losses, and \citet{ito2019improved} remove the logarithmic loss. Under action normalization, division by $m$ converts this to $\Omega(\sqrt{dmT})$ in the long-horizon regime. Our upper bound shows that this polynomial barrier is exact for the complete fixed-cardinality action set.
+
+\end{document}
