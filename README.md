@@ -21,6 +21,5 @@ log-free, expected, regret, bandits, adversarial, bandit, learner, chooses, item
 
 ## Files
 
-- `main_old_2026-08-13.pdf`, the paper as first published, with its OpenTimestamps proof `main_old_2026-08-13.pdf.ots`.
-- source: `iclr2027_conference.bst`, `iclr2027_conference.sty`, `main.tex`, `references.bib`.
-- also: `main.bbl`.
+- source: `iclr2027_conference.bst`, `iclr2027_conference.sty`, `main_2026-08-13.tex`, `references.bib`.
+- also: `main_2026-08-13.bbl`, `main_2026-08-13.pdf`.
